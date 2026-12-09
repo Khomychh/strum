@@ -1,0 +1,19 @@
+{
+  "profiles": {
+    "Strum": {
+      "commandName": "Project"
+    },
+    "Демо (усі сценарії і сповіщення)": {
+      "commandName": "Project",
+      "commandLineArgs": "--demo"
+    },
+    "Демо без сповіщень": {
+      "commandName": "Project",
+      "commandLineArgs": "--demo --quiet"
+    },
+    "Картинки дизайну": {
+      "commandName": "Project",
+      "commandLineArgs": "--render \"%TEMP%\\StrumPreview\""
+    }
+  }
+}

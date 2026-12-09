@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Strum</RootNamespace>
+    <AssemblyName>Strum</AssemblyName>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Product>Струм</Product>
+    <AssemblyTitle>Струм</AssemblyTitle>
+    <Description>Графік відключень світла у Львові</Description>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <!-- Один .exe для друзів: Build → Publish (профіль Properties\PublishProfiles\FolderProfile.pubxml) -->
+
+</Project>

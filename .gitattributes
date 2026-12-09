@@ -1,0 +1,12 @@
+# Однакові кінці рядків у репозиторії незалежно від комп'ютера
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.slnx    text
+*.pubxml  text
+*.json    text
+*.md      text
+
+*.ico     binary
+*.png     binary

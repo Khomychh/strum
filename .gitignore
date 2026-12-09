@@ -1,0 +1,18 @@
+# Результати збірки
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+publish/
+
+# Visual Studio: особисті налаштування і кеш
+.vs/
+*.user
+*.suo
+*.rsuser
+*.userprefs
+
+# Інше
+*.log
+.DS_Store
+Thumbs.db
