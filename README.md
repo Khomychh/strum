@@ -109,3 +109,7 @@ dotnet publish Strum/Strum.csproj -p:PublishProfile=FolderProfile
 | `Preview.cs`, `SelfTest.cs` | службові режими |
 
 Знайшли помилку чи маєте ідею — відкрийте [Issue](../../issues). Pull request'и вітаються.
+
+## Ліцензія
+
+[MIT](LICENSE) — можна вільно використовувати, змінювати й поширювати, зберігаючи згадку про автора.
