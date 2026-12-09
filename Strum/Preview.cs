@@ -143,9 +143,6 @@ public static class Preview
         Blob(0.15f, 0.2f, 0.35f, dark ? Color.FromArgb(0x3A, 0x2A, 0x8C) : Color.FromArgb(0x9F, 0xB8, 0xFF));
         Blob(0.9f, 0.35f, 0.3f, dark ? Color.FromArgb(0x0F, 0x6E, 0x8C) : Color.FromArgb(0x8F, 0xE3, 0xD8));
         Blob(0.55f, 0.95f, 0.4f, dark ? Color.FromArgb(0x8C, 0x2F, 0x6B) : Color.FromArgb(0xFF, 0xB8, 0xD9));
-        using (var f = new Font("Segoe UI", 40, FontStyle.Bold))
-        using (var b = new SolidBrush(dark ? Color.FromArgb(0xDD, 0xDD, 0xDD) : Color.FromArgb(0x22, 0x22, 0x22)))
-            g.DrawString("Робочий стіл", f, b, 20, h * 0.4f);
         return bmp;
     }
 
