@@ -9,7 +9,10 @@ public sealed class ScheduleService
 
     private static readonly string CachePath = Path.Combine(Settings.DataDir, "cache.json");
 
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private static readonly string ErrorLogPath = Path.Combine(Settings.DataDir, "errors.log");
+
+    // Відповідь сайту важить кілька мегабайт — на повільному інтернеті 20 секунд замало.
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(60) };
 
     public Dictionary<DateTime, DaySchedule> Days { get; private set; } = new();
     public DateTime? LastSuccess { get; private set; }
@@ -40,11 +43,36 @@ public sealed class ScheduleService
             SaveCache(Days.Values);
             return true;
         }
-        catch
+        catch (Exception ex)
         {
             LastFailed = true;
+            LogError(ex);
             return false;
         }
+    }
+
+    /// <summary>Записує справжню причину невдачі у %APPDATA%\Strum\errors.log, щоб її можна було подивитися.</summary>
+    private static void LogError(Exception ex)
+    {
+        try
+        {
+            Directory.CreateDirectory(Settings.DataDir);
+            // Щоб файл не ріс безкінечно: коли більший за 200 КБ — починаємо заново.
+            if (File.Exists(ErrorLogPath) && new FileInfo(ErrorLogPath).Length > 200_000)
+                File.Delete(ErrorLogPath);
+
+            var reason = ex switch
+            {
+                TaskCanceledException => "сайт не відповів вчасно (повільний інтернет або сайт перевантажений)",
+                HttpRequestException { StatusCode: { } code } => $"сайт повернув помилку {(int)code} {code}",
+                HttpRequestException => "немає з'єднання з сайтом (немає інтернету, DNS, VPN чи фаєрвол)",
+                JsonException or KeyNotFoundException or InvalidDataException => "сайт відповів, але формат даних незрозумілий (можливо, сайт змінився)",
+                _ => "інша помилка",
+            };
+            File.AppendAllText(ErrorLogPath,
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {reason}{Environment.NewLine}    {ex.GetType().Name}: {ex.Message}{Environment.NewLine}");
+        }
+        catch { /* не вдалося записати журнал — не критично */ }
     }
 
     /// <summary>Для демо: зімітувати відсутність зв'язку.</summary>

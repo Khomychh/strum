@@ -15,6 +15,14 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
     private readonly HashSet<DateTime> _warned = new();
     private Dictionary<DateTime, List<Interval>> _signatures = new();
 
+    /// <summary>Звичайна перевірка графіка — раз на 5 хвилин.</summary>
+    private const int NormalFetchMs = 5 * 60_000;
+
+    /// <summary>Після невдачі пробуємо знову: спочатку часто, потім рідше (далі — як звичайно).</summary>
+    private static readonly int[] RetryDelaysMs = { 30_000, 60_000, 2 * 60_000 };
+
+    private int _failures;
+
     public Settings Settings { get; }
     public ScheduleService Service { get; } = new();
     public bool Refreshing { get; private set; }
@@ -66,7 +74,7 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
         _tick.Tick += (_, _) => OnTick();
         _tick.Start();
 
-        _fetch = new System.Windows.Forms.Timer { Interval = 5 * 60_000 };
+        _fetch = new System.Windows.Forms.Timer { Interval = NormalFetchMs };
         _fetch.Tick += async (_, _) => await RefreshAsync();
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
@@ -115,12 +123,38 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
             Refreshing = false;
         }
 
+        ScheduleNextFetch();
+
         if (!Service.LastFailed) CheckScheduleChanges();
         UpdateTray();
         _popup.UpdateView(true);
 
         if (manual && Service.LastFailed)
             Notify("Не вдалося оновити", "Немає зв'язку з сайтом Львівобленерго. Показано збережений графік.", Level.Soon);
+    }
+
+    /// <summary>
+    /// Коли наступна перевірка: після вдалої — через 5 хв;
+    /// після невдалих — через 30 с, 1 хв, 2 хв, а далі знову кожні 5 хв.
+    /// </summary>
+    private void ScheduleNextFetch()
+    {
+        if (_demo) return;
+        int interval;
+        if (Service.LastFailed)
+        {
+            interval = _failures < RetryDelaysMs.Length ? RetryDelaysMs[_failures] : NormalFetchMs;
+            _failures++;
+        }
+        else
+        {
+            _failures = 0;
+            interval = NormalFetchMs;
+        }
+        // Зупинка й запуск — щоб відлік почався саме з цього моменту.
+        _fetch.Stop();
+        _fetch.Interval = interval;
+        _fetch.Start();
     }
 
     private void OnTick()
