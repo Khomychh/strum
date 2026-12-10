@@ -64,6 +64,27 @@ public static class Autostart
     }
 }
 
+/// <summary>
+/// Файл, отриманий з інтернету, Windows позначає прихованою позначкою (потік Zone.Identifier)
+/// і питає підтвердження при кожному запуску — зокрема при автозапуску після перезавантаження.
+/// Користувач уже раз погодився запустити програму, тож знімаємо позначку зі свого .exe.
+/// </summary>
+public static class WebMark
+{
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool DeleteFileW(string path);
+
+    public static void Remove()
+    {
+        try
+        {
+            if (Environment.ProcessPath is { } exe)
+                DeleteFileW(exe + ":Zone.Identifier"); // якщо позначки немає — просто нічого не станеться
+        }
+        catch { }
+    }
+}
+
 /// <summary>Windows 11 ховає нові іконки під стрілку "^". Показуємо іконку на панелі, якщо користувач ще сам не вирішував.</summary>
 public static class TrayPromotion
 {

@@ -72,13 +72,16 @@ public static class Preview
             [today.AddDays(1)] = Day(today.AddDays(1), ("4.1", "13:30", "17:00")),
         };
 
-        var scenarios = new (string Name, string Time, PopupView View)[]
+        // Data = false — графік ще не отримано; Group = "" — черга ще не вибрана (щойно встановлено).
+        var scenarios = new (string Name, string Time, PopupView View, bool Data, string Group)[]
         {
-            ("on", "12:00", PopupView.Main),
-            ("soon", "18:50", PopupView.Main),
-            ("off", "19:30", PopupView.Main),
-            ("picker", "12:00", PopupView.Picker),
-            ("settings", "12:00", PopupView.Settings),
+            ("on", "12:00", PopupView.Main, true, "4.1"),
+            ("soon", "18:50", PopupView.Main, true, "4.1"),
+            ("off", "19:30", PopupView.Main, true, "4.1"),
+            ("picker", "12:00", PopupView.Picker, true, "4.1"),
+            ("settings", "12:00", PopupView.Settings, true, "4.1"),
+            ("first-run", "12:00", PopupView.Picker, false, ""),
+            ("loading", "12:00", PopupView.Main, false, "4.1"),
         };
 
         foreach (var dark in new[] { true, false })
@@ -90,7 +93,8 @@ public static class Preview
             {
                 var host = new Host();
                 Clock.Fixed = today + TimeSpan.Parse(sc.Time);
-                host.Service.SetDays(sample, Clock.Fixed.Value.AddMinutes(-3));
+                host.Settings.Group = sc.Group;
+                if (sc.Data) host.Service.SetDays(sample, Clock.Fixed.Value.AddMinutes(-3));
                 using var form = new PopupForm(host);
                 using var layer = form.CaptureLive(sc.View, glass: true);
                 var shot = OnDesktop(layer, dark);

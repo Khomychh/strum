@@ -37,6 +37,9 @@ internal static class Program
         using var mutex = new Mutex(true, @"Local\Strum.Lviv.SingleInstance", out bool isFirst);
         if (!isFirst) return;
 
+        // Щоб після перезавантаження Windows не питала знову «Запустити цей файл?».
+        WebMark.Remove();
+
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);

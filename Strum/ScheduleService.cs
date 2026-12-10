@@ -18,6 +18,9 @@ public sealed class ScheduleService
     public DateTime? LastSuccess { get; private set; }
     public bool LastFailed { get; private set; }
 
+    /// <summary>Графік ще жодного разу не отримано (ні з сайту, ні зі збереженої копії) — іде перше завантаження.</summary>
+    public bool FirstLoad => LastSuccess == null && !LastFailed;
+
     public ScheduleService()
     {
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("Strum/1.0");

@@ -507,6 +507,10 @@ public sealed class PopupForm : Form
                 hero = "Ваша черга?";
                 caption = "Виберіть її один раз — далі все автоматично";
                 break;
+            case PowerState.Unknown when svc.FirstLoad:
+                hero = "Завантаження…";
+                caption = "Отримуємо графік з Львівобленерго";
+                break;
             default:
                 hero = "Немає графіка";
                 caption = svc.LastFailed ? "Немає зв'язку з Львівобленерго" : "Графік на сьогодні ще не опубліковано";
@@ -549,7 +553,7 @@ public sealed class PopupForm : Form
 
             // Проміжки: минулі — сірі, майбутні (і поточне) — звичайні.
             var items = new List<(string Text, Color Color)>();
-            if (sched == null) items.Add(("ще не опубліковано", Theme.Faint));
+            if (sched == null) items.Add((_host.Service.FirstLoad ? "завантаження…" : "ще не опубліковано", Theme.Faint));
             else if (list == null) items.Add(("немає даних", Theme.Faint));
             else if (list.Count == 0) items.Add(("без відключень", Theme.Faint));
             else

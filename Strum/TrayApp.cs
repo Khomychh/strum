@@ -185,7 +185,9 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
         // Підказка при наведенні — лише головне: коли вимкнуть / увімкнуть.
         var tip = status.State == PowerState.NoGroup
             ? "Натисніть, щоб вибрати свою чергу"
-            : UaText.StatusLine(status, now);
+            : status.State == PowerState.Unknown && Service.FirstLoad
+                ? "Отримуємо графік…"
+                : UaText.StatusLine(status, now);
         _tray.Text = tip.Length > 127 ? tip[..127] : tip;
     }
 
