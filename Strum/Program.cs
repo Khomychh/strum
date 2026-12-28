@@ -33,9 +33,22 @@ internal static class Program
             return;
         }
 
+        // Встановлення оновлення (програма запускає це сама, див. Updater.cs).
+        if (args.Length == 3 && args[0] == Updater.ApplyArg && int.TryParse(args[2], out int oldPid))
+        {
+            Updater.Apply(args[1], oldPid);
+            return;
+        }
+
+#if UPDATE_CRASH // лише для перевірки: зламана версія, після якої має повернутися попередня
+        Environment.Exit(1);
+#endif
+
         // Дозволяємо лише одну копію програми.
-        using var mutex = new Mutex(true, @"Local\Strum.Lviv.SingleInstance", out bool isFirst);
+        using var mutex = new Mutex(true, $@"Local\{Settings.AppId}.Lviv.SingleInstance", out bool isFirst);
         if (!isFirst) return;
+
+        if (args.Contains(Updater.AfterUpdateArg)) Updater.ExitOnEarlyErrors();
 
         // Щоб після перезавантаження Windows не питала знову «Запустити цей файл?».
         WebMark.Remove();

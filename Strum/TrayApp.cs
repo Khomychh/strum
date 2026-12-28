@@ -24,6 +24,13 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
 
     private int _failures;
 
+    /// <summary>Чи є нова версія програми — перша перевірка через хвилину після запуску, далі кожні 6 годин (без інтернету — кожні 15 хв).</summary>
+    private const int FirstUpdateCheckMs = 60_000, UpdateCheckMs = 6 * 60 * 60_000, UpdateRetryMs = 15 * 60_000;
+    private bool _installing;
+
+    private readonly Updater _updater = new();
+    private readonly System.Windows.Forms.Timer _update = new() { Interval = FirstUpdateCheckMs };
+
     public Settings Settings { get; }
     public ScheduleService Service { get; } = new();
     public bool Refreshing { get; private set; }
@@ -88,6 +95,12 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
         }
 
         _fetch.Start();
+        _update.Tick += async (_, _) =>
+        {
+            _update.Interval = UpdateCheckMs;
+            if (!await _updater.CheckAsync()) _update.Interval = UpdateRetryMs;
+        };
+        _update.Start();
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         _ = RefreshAsync();
 
@@ -163,6 +176,24 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
         UpdateTray();
         WarnBeforeOutage();
         _popup.UpdateView(false);
+        InstallUpdateIfQuiet();
+    }
+
+    /// <summary>
+    /// Встановлює завантажене оновлення (програма на кілька секунд перезапускається) — лише коли це нікому не завадить:
+    /// вікно закрите і відключення не ось-ось. Інакше попередження могло б прийти двічі або запізнитися.
+    /// </summary>
+    private async void InstallUpdateIfQuiet()
+    {
+        if (_installing || _updater.Ready == null || _popup.Visible || Refreshing) return;
+        var now = Clock.Now;
+        var status = CurrentStatus(now);
+        if (status.State == PowerState.On && status.Next is { } next &&
+            next.Start - now < TimeSpan.FromMinutes(Settings.NotifyMinutes + 2)) return;
+
+        _installing = true;
+        if (await _updater.StartInstallAsync()) ExitThread();
+        else _installing = false;
     }
 
     // ---------- Іконка і підказка ----------
@@ -407,6 +438,7 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _tick.Stop();
         _fetch.Stop();
+        _update.Stop();
         _tray.Visible = false;
         _tray.Dispose();
         _icon?.Dispose();

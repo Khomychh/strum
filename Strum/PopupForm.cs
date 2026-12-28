@@ -869,7 +869,7 @@ public sealed class PopupForm : Form
         y += Px(10);
         {
             var ff = Font_(Fonts.Text, 12);
-            Draw(g, "Струм 1.0", ff, new Rectangle(pad, y, inner, h), Theme.Faint, VC);
+            Draw(g, $"Струм {Updater.Current}", ff, new Rectangle(pad, y, inner, h), Theme.Faint, VC);
 
             var bf = Font_(Fonts.Text, 13);
             var bs = Measure("Вийти", bf);

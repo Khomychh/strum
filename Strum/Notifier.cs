@@ -13,7 +13,7 @@ namespace Strum;
 /// </summary>
 public static class Notifier
 {
-    private const string Aumid = "Strum.Lviv.Svitlo";
+    private const string Aumid = Settings.AppId + ".Lviv.Svitlo";
     private static readonly string IconsDir = Path.Combine(Settings.DataDir, "icons");
     private static bool _ready;
 

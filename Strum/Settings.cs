@@ -12,8 +12,14 @@ public sealed class Settings
     public bool Autostart { get; set; } = true;
     public bool FirstRunDone { get; set; }
 
+#if UPDATE_TEST // тестова збірка живе окремо і не чіпає справжню програму
+    public const string AppId = "StrumTest";
+#else
+    public const string AppId = "Strum";
+#endif
+
     public static string DataDir { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Strum");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppId);
 
     private static string FilePath => Path.Combine(DataDir, "settings.json");
 
@@ -48,7 +54,7 @@ public sealed class Settings
 public static class Autostart
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string Name = "Strum";
+    private const string Name = Settings.AppId;
 
     public static void Apply(bool enabled)
     {

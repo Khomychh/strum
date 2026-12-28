@@ -109,6 +109,19 @@ public static class SelfTest
             return $"бібліотека завантажилась, стан дозволу: {notifier.Setting}";
         });
 
+        Check("Оновлення: розбір релізу GitHub", () =>
+        {
+            static string Json(string tag, string name = "Strum.exe", string digest = "\"sha256:ab\"") =>
+                "{\"tag_name\":\"" + tag + "\",\"assets\":[{\"name\":\"" + name + "\",\"size\":5,\"digest\":" + digest + ",\"browser_download_url\":\"u\"}]}";
+            foreach (var tag in new[] { "1.0.10", "v1.0.10", "v.1.0.10" })
+                Expect(Updater.ParseRelease(Json(tag)) is { } r && r.Version == new Version(1, 0, 10) && r.Sha256 == "ab", tag);
+            Expect(Updater.ParseRelease(Json("1.0.10"))!.Version > new Version(1, 0, 9), "1.0.10 новіша за 1.0.9");
+            Expect(Updater.ParseRelease(Json("beta")) == null, "незрозуміла версія");
+            Expect(Updater.ParseRelease(Json("1.0.10", name: "other.zip")) == null, "немає Strum.exe");
+            Expect(Updater.ParseRelease(Json("1.0.10", digest: "null")) == null, "немає контрольної суми");
+            return $"поточна версія {Updater.Current}";
+        });
+
         Check("Панель задач", () =>
         {
             var s = Screen.PrimaryScreen!;
