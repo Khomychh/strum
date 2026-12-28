@@ -513,7 +513,9 @@ public sealed class PopupForm : Form
                 break;
             default:
                 hero = "Немає графіка";
-                caption = svc.LastFailed ? "Немає зв'язку з Львівобленерго" : "Графік на сьогодні ще не опубліковано";
+                caption = svc.LastFailed ? svc.FailureText
+                    : svc.Days.Keys.Any(d => d >= now.Date) ? "Графік на сьогодні ще не опубліковано"
+                    : "Львівобленерго зараз не публікує графік";
                 break;
         }
 
@@ -553,7 +555,7 @@ public sealed class PopupForm : Form
 
             // Проміжки: минулі — сірі, майбутні (і поточне) — звичайні.
             var items = new List<(string Text, Color Color)>();
-            if (sched == null) items.Add((_host.Service.FirstLoad ? "завантаження…" : "ще не опубліковано", Theme.Faint));
+            if (sched == null) items.Add((_host.Service.FirstLoad ? "завантаження…" : _host.Service.LastFailed ? "немає даних" : "не опубліковано", Theme.Faint));
             else if (list == null) items.Add(("немає даних", Theme.Faint));
             else if (list.Count == 0) items.Add(("без відключень", Theme.Faint));
             else
@@ -603,13 +605,13 @@ public sealed class PopupForm : Form
         }
         y += lh;
 
-        // Попередження внизу — тільки якщо є проблема зі зв'язком.
+        // Попередження внизу — тільки якщо остання перевірка не вдалася.
         var svc = _host.Service;
         if (svc.LastFailed && svc.LastSuccess is { } ls)
         {
             y += Px(14);
             var ff = Font_(Fonts.Text, 12);
-            var msg = $"Немає зв'язку · графік збережено {UaText.At(ls, now)}";
+            var msg = $"{svc.FailureText} · графік збережено {UaText.At(ls, now)}";
             var ms = Measure(msg, ff, inner);
             Draw(g, msg, ff, new Rectangle(pad, y, inner, ms.Height), Theme.ForLevel(Level.Soon), Tf | TextFormatFlags.WordBreak);
             y += ms.Height;
@@ -820,7 +822,7 @@ public sealed class PopupForm : Form
 
             const string title = "Дані Львівобленерго";
             string published = info == default
-                ? "Графік ще не завантажено"
+                ? svc.LastSuccess != null && !svc.LastFailed ? "Графік зараз не опубліковано" : "Графік ще не завантажено"
                 : $"Графік від {info:HH:mm}, {info.ToString("d MMMM", UaText.Uk)}";
 
             string check;
@@ -828,7 +830,7 @@ public sealed class PopupForm : Form
             if (_host.Refreshing) { check = "Оновлення…"; dotColor = Theme.Accent; }
             else if (svc.LastFailed)
             {
-                check = svc.LastSuccess is { } ls ? $"Немає зв'язку · востаннє {UaText.Ago(ls, now)}" : "Немає зв'язку";
+                check = svc.LastSuccess is { } ls ? $"{svc.FailureText} · востаннє {UaText.Ago(ls, now)}" : svc.FailureText;
                 dotColor = Theme.ForLevel(Level.Soon);
             }
             else if (svc.LastSuccess is { } ok) { check = $"Перевірено {UaText.Ago(ok, now)}"; dotColor = Theme.ForLevel(Level.Ok); }

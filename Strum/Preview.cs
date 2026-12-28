@@ -82,6 +82,7 @@ public static class Preview
             ("settings", "12:00", PopupView.Settings, true, "4.1"),
             ("first-run", "12:00", PopupView.Picker, false, ""),
             ("loading", "12:00", PopupView.Main, false, "4.1"),
+            ("no-schedule", "12:00", PopupView.Main, false, "4.1"),
         };
 
         foreach (var dark in new[] { true, false })
@@ -95,6 +96,7 @@ public static class Preview
                 Clock.Fixed = today + TimeSpan.Parse(sc.Time);
                 host.Settings.Group = sc.Group;
                 if (sc.Data) host.Service.SetDays(sample, Clock.Fixed.Value.AddMinutes(-3));
+                if (sc.Name == "no-schedule") host.Service.SetDays(new(), Clock.Fixed.Value.AddMinutes(-3));
                 using var form = new PopupForm(host);
                 using var layer = form.CaptureLive(sc.View, glass: true);
                 var shot = OnDesktop(layer, dark);

@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Strum;
 
@@ -18,12 +20,19 @@ public sealed class ScheduleService
     public DateTime? LastSuccess { get; private set; }
     public bool LastFailed { get; private set; }
 
+    /// <summary>Чому не вдалася остання перевірка — короткий текст для вікна і сповіщень.</summary>
+    public string FailureText { get; private set; } = NoConnection;
+
+    private const string NoConnection = "Немає зв'язку з сайтом";
+
     /// <summary>Графік ще жодного разу не отримано (ні з сайту, ні зі збереженої копії) — іде перше завантаження.</summary>
     public bool FirstLoad => LastSuccess == null && !LastFailed;
 
     public ScheduleService()
     {
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("Strum/1.0");
+        // Просимо завжди той самий формат відповіді.
+        _http.DefaultRequestHeaders.Accept.ParseAdd("application/ld+json");
     }
 
     public async Task<bool> RefreshAsync()
@@ -31,9 +40,7 @@ public sealed class ScheduleService
         try
         {
             var json = await _http.GetStringAsync(Url);
-            var htmls = ExtractHtml(json);
-            var fresh = ParseAll(htmls);
-            if (fresh.Count == 0) throw new InvalidDataException("Графік не знайдено у відповіді сервера");
+            var fresh = ParseResponse(json); // може бути порожнім: графіка зараз просто немає
 
             // Залишаємо збережені дні, яких сайт уже не показує, але які ще актуальні.
             foreach (var (date, day) in Days)
@@ -49,6 +56,12 @@ public sealed class ScheduleService
         catch (Exception ex)
         {
             LastFailed = true;
+            FailureText = ex switch
+            {
+                HttpRequestException { StatusCode: not null } => "Сайт тимчасово не працює",
+                HttpRequestException or TaskCanceledException or IOException => NoConnection,
+                _ => "Не вдалося прочитати дані сайту",
+            };
             LogError(ex);
             return false;
         }
@@ -69,7 +82,7 @@ public sealed class ScheduleService
                 TaskCanceledException => "сайт не відповів вчасно (повільний інтернет або сайт перевантажений)",
                 HttpRequestException { StatusCode: { } code } => $"сайт повернув помилку {(int)code} {code}",
                 HttpRequestException => "немає з'єднання з сайтом (немає інтернету, DNS, VPN чи фаєрвол)",
-                JsonException or KeyNotFoundException or InvalidDataException => "сайт відповів, але формат даних незрозумілий (можливо, сайт змінився)",
+                JsonException or KeyNotFoundException or InvalidOperationException or InvalidDataException => "сайт відповів, але формат даних незрозумілий (можливо, сайт змінився)",
                 _ => "інша помилка",
             };
             File.AppendAllText(ErrorLogPath,
@@ -79,7 +92,11 @@ public sealed class ScheduleService
     }
 
     /// <summary>Для демо: зімітувати відсутність зв'язку.</summary>
-    public void SimulateFailure() => LastFailed = true;
+    public void SimulateFailure()
+    {
+        LastFailed = true;
+        FailureText = NoConnection;
+    }
 
     /// <summary>Для режиму перегляду: підставити готовий графік.</summary>
     public void SetDays(Dictionary<DateTime, DaySchedule> days, DateTime fetchedAt)
@@ -89,11 +106,33 @@ public sealed class ScheduleService
         LastFailed = false;
     }
 
+    /// <summary>
+    /// Розбирає відповідь сайту. Порожній результат — теж правильна відповідь: Львівобленерго зараз не публікує графік.
+    /// Якщо відповідь незрозуміла — виняток.
+    /// </summary>
+    public static Dictionary<DateTime, DaySchedule> ParseResponse(string json)
+    {
+        var htmls = ExtractHtml(json);
+        if (htmls.Count == 0) throw new InvalidDataException("У відповіді сервера немає полів з графіком");
+
+        var days = ParseAll(htmls);
+        if (days.Count == 0 && !htmls.All(IsBlank))
+            throw new InvalidDataException("Текст графіка у відповіді сервера не розпізнано");
+        return days;
+    }
+
+    /// <summary>Чи немає в HTML жодного тексту (лише теги й пробіли).</summary>
+    private static bool IsBlank(string html) =>
+        string.IsNullOrWhiteSpace(WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", "")));
+
     private static List<string> ExtractHtml(string json)
     {
         var list = new List<string>();
         using var doc = JsonDocument.Parse(json);
-        foreach (var menu in doc.RootElement.GetProperty("hydra:member").EnumerateArray())
+        // Список буває в обгортці "hydra:member" або просто масивом.
+        var root = doc.RootElement;
+        var menus = root.ValueKind == JsonValueKind.Array ? root : root.GetProperty("hydra:member");
+        foreach (var menu in menus.EnumerateArray())
         {
             if (!menu.TryGetProperty("menuItems", out var items)) continue;
             foreach (var item in items.EnumerateArray())

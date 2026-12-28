@@ -13,7 +13,8 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
     private Icon? _icon;
     private string _iconKey = "";
     private readonly HashSet<DateTime> _warned = new();
-    private Dictionary<DateTime, List<Interval>> _signatures = new();
+    /// <summary>Попередній графік моєї черги; null — ще жодного разу не завантажували.</summary>
+    private Dictionary<DateTime, List<Interval>>? _signatures;
 
     /// <summary>Звичайна перевірка графіка — раз на 5 хвилин.</summary>
     private const int NormalFetchMs = 5 * 60_000;
@@ -130,7 +131,7 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
         _popup.UpdateView(true);
 
         if (manual && Service.LastFailed)
-            Notify("Не вдалося оновити", "Немає зв'язку з сайтом Львівобленерго. Показано збережений графік.", Level.Soon);
+            Notify("Не вдалося оновити", Service.FailureText + (Service.Days.ContainsKey(Clock.Now.Date) ? ". Показано збережений графік." : "."), Level.Soon);
     }
 
     /// <summary>
@@ -210,8 +211,9 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
     }
 
     /// <summary>Знімок відключень моєї черги по днях — щоб потім порівняти зі свіжим графіком.</summary>
-    private Dictionary<DateTime, List<Interval>> Signatures()
+    private Dictionary<DateTime, List<Interval>>? Signatures()
     {
+        if (Service.LastSuccess == null) return null;
         var result = new Dictionary<DateTime, List<Interval>>();
         if (Settings.Group == "") return result;
         foreach (var (date, day) in Service.Days)
@@ -225,7 +227,7 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
         var fresh = Signatures();
         var old = _signatures;
         _signatures = fresh;
-        if (!Settings.NotifyChanges || Settings.Group == "") return;
+        if (fresh == null || !Settings.NotifyChanges || Settings.Group == "") return;
 
         if (DescribeChange(old, fresh, Settings.Group, Clock.Now) is { } msg)
             Notify(msg.Title, msg.Body, msg.Level);
@@ -236,9 +238,9 @@ public sealed class TrayApp : ApplicationContext, IPopupHost
     /// Окремий метод без побічних ефектів — щоб його можна було перевірити самоперевіркою.
     /// </summary>
     public static (string Title, string Body, Level Level)? DescribeChange(
-        Dictionary<DateTime, List<Interval>> old, Dictionary<DateTime, List<Interval>> fresh, string group, DateTime now)
+        Dictionary<DateTime, List<Interval>>? old, Dictionary<DateTime, List<Interval>> fresh, string group, DateTime now)
     {
-        if (old.Count == 0) return null; // перше завантаження — порівнювати ні з чим
+        if (old == null) return null; // перше завантаження — порівнювати ні з чим
 
         var today = now.Date;
         // Порівнюємо лише те, що ще попереду: зміни в минулих годинах нікого не цікавлять.

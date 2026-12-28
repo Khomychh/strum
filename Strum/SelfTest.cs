@@ -22,8 +22,30 @@ public static class SelfTest
         {
             var svc = new ScheduleService();
             if (!svc.RefreshAsync().GetAwaiter().GetResult()) throw new Exception("немає даних");
+            if (svc.Days.Count == 0) return "зв'язок є, графік зараз не опубліковано";
             return string.Join("; ", svc.Days.OrderBy(d => d.Key).Select(d =>
                 $"{d.Key:dd.MM}: {d.Value.Groups.Count} черг, 4.1 = [{UaText.Ranges(d.Value.Groups.GetValueOrDefault("4.1") ?? new(), d.Key)}]"));
+        });
+
+        Check("Різні відповіді сайту", () =>
+        {
+            static string Menu(string html) => "{\"menuItems\":[{\"name\":\"Today\",\"rawHtml\":\"" + html + "\"},{\"name\":\"Arhiv\"}]}";
+            static string Hydra(string menu) => "{\"hydra:member\":[" + menu + "]}";
+            static bool Fails(string json)
+            {
+                try { ScheduleService.ParseResponse(json); return false; }
+                catch (Exception) { return true; }
+            }
+            const string good = "<p>Графік погодинних відключень на 10.12.2026</p><p>Група 4.1. Електроенергії немає з 08:00 до 09:30.</p>";
+
+            Expect(ScheduleService.ParseResponse(Hydra(Menu(good))).Count == 1, "звичайна відповідь");
+            Expect(ScheduleService.ParseResponse("[" + Menu(good) + "]").Count == 1, "простий масив");
+            Expect(ScheduleService.ParseResponse(Hydra(Menu(""))).Count == 0, "графіка немає");
+            Expect(ScheduleService.ParseResponse(Hydra(Menu("<p>&nbsp;</p>"))).Count == 0, "лише порожні теги");
+            Expect(Fails(Hydra(Menu("<p>Щось зовсім інше</p>"))), "незрозумілий текст — помилка");
+            Expect(Fails(Hydra("")), "немає полів — помилка");
+            Expect(Fails("{}"), "інша структура — помилка");
+            return "7 випадків правильні";
         });
 
         Check("Розбір тексту з різними випадками", () =>
@@ -61,7 +83,7 @@ public static class SelfTest
             List<Interval> L(DateTime day, params string[] r) =>
                 r.Select(x => x.Split('-')).Select(p => new Interval(day + TimeSpan.Parse(p[0]), day + TimeSpan.Parse(p[1]))).ToList();
             Dictionary<DateTime, List<Interval>> D(params (DateTime Day, List<Interval> L)[] x) => x.ToDictionary(t => t.Day, t => t.L);
-            string? Msg(Dictionary<DateTime, List<Interval>> o, Dictionary<DateTime, List<Interval>> n, DateTime now) =>
+            string? Msg(Dictionary<DateTime, List<Interval>>? o, Dictionary<DateTime, List<Interval>> n, DateTime now) =>
                 TrayApp.DescribeChange(o, n, "4.1", now) is { } m ? $"{m.Title} | {m.Body}" : null;
 
             var morningEvening = D((d, L(d, "08:00-09:30", "19:00-21:00")));
@@ -71,9 +93,11 @@ public static class SelfTest
             Expect(Msg(morningEvening, D((d, L(d, "08:00-09:30", "19:00-21:00")), (d.AddDays(1), L(d.AddDays(1), "13:30-17:00"))), noon)
                    == "З'явився графік на завтра | Черга 4.1: без світла 13:30–17:00", "графік на завтра");
             Expect(Msg(morningEvening, D((d, L(d, "08:00-09:30", "19:00-21:00")), (d.AddDays(1), L(d.AddDays(1)))), noon) == null, "завтра без відключень — тиша");
-            Expect(Msg(new(), D((d, L(d, "19:00-21:00"))), noon) == null, "перше завантаження — тиша");
+            Expect(Msg(null, D((d, L(d, "19:00-21:00"))), noon) == null, "перше завантаження — тиша");
+            Expect(Msg(new(), D((d, L(d, "19:00-21:00"))), noon) == "З'явився графік на сьогодні | Черга 4.1: без світла 19:00–21:00", "графік з'явився після перерви");
+            Expect(Msg(morningEvening, new(), noon) == null, "графік зник — тиша");
             Expect(Msg(morningEvening, morningEvening, noon) == null, "нічого не змінилось — тиша");
-            return "7 випадків правильні";
+            return "9 випадків правильні";
         });
 
         Check("Сучасні сповіщення Windows (без показу)", () =>
